@@ -4,6 +4,8 @@ Pure functions: no Slack client, no DB/service access, no APScheduler —
 data in, blocks out.
 """
 
+from stats_store import MIN_ANSWERS_TO_RANK
+
 CATEGORY_EMOJI = {
     "music": ":musical_note:",
     "sport_and_leisure": ":soccer:",
@@ -221,6 +223,15 @@ def build_stats_blocks(stats: dict) -> list[dict]:
             lines.append(f"{emoji}  {display}: {d['correct']}/{d['total']} ({d['accuracy']}%)")
         blocks.append(_section("*By Category*\n" + "\n".join(lines)))
 
+    if total < MIN_ANSWERS_TO_RANK:
+        need = MIN_ANSWERS_TO_RANK - total
+        blocks.append(
+            _context(
+                f":hourglass_flowing_sand:  {need} more answer{'s' if need > 1 else ''}"
+                f" to qualify for the leaderboard (min {MIN_ANSWERS_TO_RANK})."
+            )
+        )
+
     return blocks
 
 
@@ -313,13 +324,13 @@ def build_leaderboard_command_blocks(
                 f"  ({my_rank['accuracy']}%)"
             )
         )
-    elif 0 < answer_count < 5:
-        need = 5 - answer_count
+    elif 0 < answer_count < MIN_ANSWERS_TO_RANK:
+        need = MIN_ANSWERS_TO_RANK - answer_count
         blocks.append(
             _section(
                 f":hourglass_flowing_sand:  Answer *{need} more*"
                 f" question{'s' if need > 1 else ''} to get ranked on"
-                " the leaderboard (min 5 required)."
+                f" the leaderboard (min {MIN_ANSWERS_TO_RANK} required)."
             )
         )
 
@@ -330,7 +341,7 @@ def build_leaderboard_command_blocks(
         active_filters.append(selected_difficulty.title())
     filter_text = "  •  ".join(active_filters) if active_filters else "All"
 
-    blocks.append(_context(f"Filters: {filter_text}  •  Min 5 answers to rank"))
+    blocks.append(_context(f"Filters: {filter_text}  •  Min {MIN_ANSWERS_TO_RANK} answers to rank"))
 
     return blocks
 

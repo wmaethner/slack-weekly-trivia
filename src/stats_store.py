@@ -16,6 +16,9 @@ INACTIVE_AFTER_DAYS = 14
 # A single correct answer isn't a streak
 MIN_STREAK = 2
 
+# Answers needed (within the active filter) to appear on leaderboards
+MIN_ANSWERS_TO_RANK = 20
+
 
 class StatsStore:
     """SQLite-backed persistence for trivia answer stats."""
@@ -247,7 +250,7 @@ class StatsStore:
             FROM answers
             {clause}
             GROUP BY user_id
-            HAVING COUNT(*) >= 5
+            HAVING COUNT(*) >= {MIN_ANSWERS_TO_RANK}
             ORDER BY CAST(SUM(correct) AS REAL) / COUNT(*) DESC, SUM(correct) DESC
             LIMIT ?
             """,
@@ -315,7 +318,7 @@ class StatsStore:
             FROM answers
             {clause}
             GROUP BY user_id
-            HAVING COUNT(*) >= 5
+            HAVING COUNT(*) >= {MIN_ANSWERS_TO_RANK}
             ORDER BY CAST(SUM(correct) AS REAL) / COUNT(*) DESC, SUM(correct) DESC
             """,
             params,
