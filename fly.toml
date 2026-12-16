@@ -19,5 +19,15 @@ primary_region = "iad"
   auto_stop_machines = false
   auto_start_machines = true
 
+[[http_service.checks]]
+  grace_period = "30s"
+  interval = "30s"
+  method = "GET"
+  path = "/health"
+  timeout = "5s"
+
+[[restart]]
+  policy = "always"
+
 [experimental]
   auto_rollback = true

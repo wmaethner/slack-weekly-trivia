@@ -1,10 +1,11 @@
 import os
 import threading
 import logging
+from typing import Callable
 
 import uvicorn
 from fastapi import FastAPI, Request, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from jinja2 import Environment, FileSystemLoader
 
 from stats_store import StatsStore
@@ -18,6 +19,15 @@ app = FastAPI(title="Trivia Admin")
 _env = Environment(loader=FileSystemLoader("src/templates"))
 
 store = StatsStore()
+
+
+health_check: Callable[[], bool] = lambda: True
+
+
+@app.get("/health")
+async def health() -> JSONResponse:
+    ok = health_check()
+    return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
 
 
 # ------------------------------------------------------------------

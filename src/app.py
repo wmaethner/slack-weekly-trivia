@@ -15,6 +15,7 @@ from trivia_service import TriviaService
 from stats_store import StatsStore
 from scheduler import DailyTriviaScheduler
 from slack_blocks import build_stats_blocks, build_leaderboard_command_blocks
+from socket_watchdog import SocketWatchdog
 
 logging.basicConfig(level=logging.INFO)
 load_dotenv()
@@ -318,13 +319,16 @@ def main():
     signal.signal(signal.SIGINT, shutdown)
     signal.signal(signal.SIGTERM, shutdown)
 
-    from admin_server import start_in_thread as start_admin
-    start_admin()
+    import admin_server
+    admin_server.start_in_thread()
 
     scheduler = DailyTriviaScheduler(trivia_service, app.client)
     scheduler.start()
 
     handler = SocketModeHandler(app, app_token)
+    watchdog = SocketWatchdog(handler.client)
+    watchdog.start()
+    admin_server.health_check = watchdog.is_healthy
     handler.start()
 
 
