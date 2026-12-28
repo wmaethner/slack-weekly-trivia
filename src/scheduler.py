@@ -6,6 +6,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from slack_sdk.errors import SlackApiError
 
+import backup
 from slack_blocks import build_weekly_leaderboard_blocks, build_monthly_recap_blocks
 
 ET = ZoneInfo("America/New_York")
@@ -29,6 +30,7 @@ class DailyTriviaScheduler:
         self._scheduler.add_job(
             self._sync_jobs, "interval", minutes=5, id="sync"
         )
+        self._add_backup_job()
         self._scheduler.start()
         logging.info("Scheduler started (APScheduler)")
 
@@ -70,6 +72,24 @@ class DailyTriviaScheduler:
         self._prune_stale_jobs(
             configs, ("trivia_", "leaderboard_", "monthly_extremes_")
         )
+
+    def _add_backup_job(self) -> None:
+        """Weekly database backup. One per app, not per team."""
+        if not backup.is_configured():
+            logging.warning("Scheduler: AWS_BACKUP_BUCKET not set, backups are off")
+            return
+        self._scheduler.add_job(
+            self._backup_database,
+            CronTrigger(day_of_week="sun", hour=3, timezone="America/New_York"),
+            id="backup",
+            misfire_grace_time=3600,
+        )
+
+    def _backup_database(self) -> None:
+        try:
+            backup.backup_to_s3()
+        except Exception:
+            logging.exception("Scheduler: database backup failed")
 
     def _register_jobs(self, configs, id_prefix, func, trigger_factory,
                         misfire_grace_time, log_label):

@@ -21,7 +21,8 @@ src/
 ├── trivia_api.py       # HTTP adapter for the-trivia-api.com
 ├── trivia_service.py   # Game logic — questions, answers, stats, blocks
 ├── stats_store.py      # SQLite persistence — answers, leaderboard, configs
-└── scheduler.py        # APScheduler — daily trivia + weekly leaderboard
+├── scheduler.py        # APScheduler — daily trivia + weekly leaderboard
+└── backup.py           # Weekly S3 copy of the database + restore
 ```
 
 **`app.py`** is the integration layer. It knows Slack (Bolt, Socket Mode) but
@@ -89,6 +90,8 @@ PRIMARY KEY: team_id
 | `SLACK_APP_TOKEN` | Yes | `xapp-...` App-level token (Socket Mode) |
 | `SLACK_SIGNING_SECRET` | Yes | Request signing verification |
 | `TRIVIA_DB_DIR` | No | Override SQLite path (default: `src/data/`) |
+| `AWS_BACKUP_BUCKET` | No | S3 bucket for weekly backup (off when unset) |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | With bucket | Upload-only AWS credentials |
 
 ## Deployment
 

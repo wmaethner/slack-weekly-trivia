@@ -310,23 +310,49 @@ cp /data/trivia_stats.db /data/trivia_stats_backup_$(date +%Y%m%d).db
 fly ssh console -C "cat /data/trivia_stats.db" > ~/backups/trivia_stats_$(date +%Y%m%d).db
 ```
 
-### In-App Scheduled Backup
+### Weekly S3 Backup
 
-Can add a lightweight background thread in `app.py`:
+The app uploads the database to `s3://<bucket>/backups/trivia_stats_YYYYMMDD.db`
+every Sunday at 3:00 AM Eastern. It is off unless `AWS_BACKUP_BUCKET` is set.
 
-```python
-import shutil, threading, time
-from datetime import datetime
+One-time setup (pick a globally unique bucket name):
 
-def backup_loop():
-    while True:
-        time.sleep(86400)  # every 24 hours
-        ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-        src = "/data/trivia_stats.db"
-        dst = f"/data/backup_{ts}.db"
-        shutil.copy2(src, dst)
+```bash
+BUCKET=<bucket-name>
+aws s3 mb s3://$BUCKET --region us-east-1
 
-threading.Thread(target=backup_loop, daemon=True).start()
+# Delete backups older than 60 days
+aws s3api put-bucket-lifecycle-configuration --bucket $BUCKET \
+  --lifecycle-configuration '{"Rules":[{"ID":"expire","Status":"Enabled","Filter":{"Prefix":"backups/"},"Expiration":{"Days":60}}]}'
+
+# A user that can only upload backups
+aws iam create-user --user-name trivia-backup
+aws iam put-user-policy --user-name trivia-backup --policy-name upload-backups \
+  --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:PutObject","Resource":"arn:aws:s3:::'$BUCKET'/backups/*"}]}'
+aws iam create-access-key --user-name trivia-backup
+
+fly secrets set AWS_BACKUP_BUCKET=$BUCKET AWS_REGION=us-east-1 \
+  AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+```
+
+Run a backup now to check it works:
+
+```bash
+fly ssh console -C "env TRIVIA_DB_DIR=/data python /app/src/backup.py"
+```
+
+### Restore from S3
+
+This replaces the live database. Download with your own AWS login (the app's
+key can only upload):
+
+```bash
+aws s3 ls s3://<bucket-name>/backups/
+aws s3 cp s3://<bucket-name>/backups/trivia_stats_YYYYMMDD.db restore.db
+
+fly ssh sftp shell        # then: put restore.db /data/restore.db
+fly ssh console -C "env TRIVIA_DB_DIR=/data python /app/src/backup.py restore /data/restore.db"
+fly apps restart slack-daily-trivia
 ```
 
 ### Disaster Recovery
