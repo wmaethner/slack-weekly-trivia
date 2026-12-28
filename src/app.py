@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
+import messages
 from trivia_api import TriviaApi
 from trivia_service import TriviaService
 from stats_store import StatsStore
@@ -31,9 +32,6 @@ app = App(token=bot_token)
 stats_store = StatsStore()
 trivia_service = TriviaService(TriviaApi(), stats_store)
 
-EXPIRED_TEXT = "This question has expired. Wait for the next daily trivia!"
-ALREADY_ANSWERED_TEXT = "You already answered this one! :white_check_mark:"
-
 leaderboard_filters = {}  # user_id -> {"category": ..., "difficulty": ...}
 
 # ------------------------------------------------------------------
@@ -46,7 +44,7 @@ def handle_mentions(event, client, logger):
     channel = event["channel"]
     logger.info(f"Mention handler: channel={channel}")
     try:
-        client.chat_postMessage(channel=channel, text="Ready for trivia!")
+        client.chat_postMessage(channel=channel, text=messages.READY)
     except Exception as e:
         logger.error(f"Failed to respond to mention: {e}")
 
@@ -63,7 +61,7 @@ def handle_message(event, client, logger):
 
     if channel.startswith("D"):
         try:
-            client.chat_postMessage(channel=channel, text="Ready for trivia!")
+            client.chat_postMessage(channel=channel, text=messages.READY)
         except Exception as e:
             logger.error(f"Failed to respond to DM: {e}")
 
@@ -85,11 +83,11 @@ def handle_stats_command(ack, command, client, respond, logger):
         stats = trivia_service.get_user_stats(user)
     except Exception as e:
         logger.error(f"Failed to fetch stats: {e}", exc_info=True)
-        respond("Something went wrong fetching stats. Try again.")
+        respond(messages.STATS_FAILED)
         return
 
     if stats["total"] == 0:
-        respond("No trivia stats yet. Answer a daily question to get started!")
+        respond(messages.NO_STATS_YET)
         return
 
     blocks = build_stats_blocks(stats)
@@ -97,7 +95,7 @@ def handle_stats_command(ack, command, client, respond, logger):
     client.chat_postEphemeral(
         channel=channel,
         user=user,
-        text="Trivia Stats",
+        text=messages.TRIVIA_STATS,
         blocks=blocks,
     )
 
@@ -115,7 +113,7 @@ def handle_leaderboard_command(ack, command, client, respond, logger):
     client.chat_postEphemeral(
         channel=channel,
         user=user,
-        text="Leaderboard",
+        text=messages.LEADERBOARD,
         blocks=blocks,
     )
 
@@ -133,7 +131,7 @@ def handle_set_channel_command(ack, command, client, logger):
     client.chat_postEphemeral(
         channel=channel,
         user=user,
-        text=f"Daily trivia set to post in <#{channel}>. (Add me to this channel with `/invite @YourBotName`)",
+        text=messages.CHANNEL_SET.format(channel=channel),
     )
 
 
@@ -148,7 +146,7 @@ def handle_set_time_command(ack, command, client, respond, logger):
     logger.info(f"/set-trivia-time from user={user} text={text}")
 
     if not text:
-        respond("Usage: `/set-trivia-time HH:MM` (ET, 24-hour). Example: `/set-trivia-time 12:00`")
+        respond(messages.TIME_USAGE)
         return
 
     try:
@@ -160,7 +158,7 @@ def handle_set_time_command(ack, command, client, respond, logger):
         if not (0 <= hour <= 23 and 0 <= minute <= 59):
             raise ValueError
     except ValueError:
-        respond("Invalid time format. Use HH:MM (ET, 24-hour). Example: `/set-trivia-time 12:00`")
+        respond(messages.TIME_INVALID)
         return
 
     post_time = f"{hour:02d}:{minute:02d}"
@@ -168,7 +166,7 @@ def handle_set_time_command(ack, command, client, respond, logger):
     client.chat_postEphemeral(
         channel=channel,
         user=user,
-        text=f"Daily trivia post time set to {post_time} ET",
+        text=messages.TIME_SET.format(time=post_time),
     )
 
 
@@ -193,10 +191,7 @@ def _update_leaderboard(body, key, value):
     user = body["user"]["id"]
     filters = leaderboard_filters.get(user, {"category": None, "difficulty": None})
 
-    if value == "all":
-        filters[key] = None
-    else:
-        filters[key] = value
+    filters[key] = None if value == "all" else value
 
     leaderboard_filters[user] = filters
     blocks = _fetch_leaderboard_blocks(user, filters["category"], filters["difficulty"])
@@ -235,14 +230,14 @@ def handle_start_answer(ack, body, client, logger):
         client.chat_postEphemeral(
             channel=channel,
             user=user,
-            text=EXPIRED_TEXT,
+            text=messages.EXPIRED,
         )
         return
 
     client.chat_postEphemeral(
         channel=channel,
         user=user,
-        text="Trivia Question",
+        text=messages.TRIVIA_QUESTION,
         blocks=blocks,
     )
 
@@ -262,9 +257,9 @@ def handle_posted_trivia_answer(ack, body, logger):
     )
     if result_blocks is None:
         text = (
-            ALREADY_ANSWERED_TEXT
+            messages.ALREADY_ANSWERED
             if trivia_service.is_open(question_id)
-            else EXPIRED_TEXT
+            else messages.EXPIRED
         )
         requests.post(
             body["response_url"],

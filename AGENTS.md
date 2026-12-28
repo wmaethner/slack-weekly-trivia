@@ -20,6 +20,8 @@ src/
 ├── app.py              # Slack wiring — events, slash commands, actions
 ├── trivia_api.py       # HTTP adapter for the-trivia-api.com
 ├── trivia_service.py   # Game logic — questions, answers, stats, blocks
+├── messages.py         # All user-facing text
+├── slack_blocks/       # Block Kit builders: primitives, questions, commands, scheduled
 ├── stats_store.py      # SQLite persistence — answers, leaderboard, configs
 ├── scheduler.py        # APScheduler — daily trivia + weekly leaderboard
 └── backup.py           # Weekly S3 copy of the database + restore
@@ -50,6 +52,12 @@ delegates all logic to `TriviaService`. Business logic lives in
 ## Style
 
 - **Type hints** — use Python type hints on all function signatures (params + return).
+- **User-facing text** — define it as a constant in `src/messages.py`; no inline
+  strings in message builders or handlers. Use `str.format` placeholders for
+  values. Log messages stay inline.
+- **Ternaries** — when both branches of an `if`/`else` are one similar line
+  (same assignment, return or call), write a ternary. Keep `if`/`elif` chains as
+  they are; no nested ternaries.
 
 ## Key design decisions
 
