@@ -7,6 +7,7 @@ from apscheduler.triggers.cron import CronTrigger
 from slack_sdk.errors import SlackApiError
 
 import backup
+import messages
 from slack_blocks import build_weekly_leaderboard_blocks, build_monthly_recap_blocks
 
 ET = ZoneInfo("America/New_York")
@@ -152,7 +153,7 @@ class DailyTriviaScheduler:
             public_blocks, _ = self._service.create_posted_question(channel_id)
             if reveal_blocks:
                 self._post_reveal_safely(channel_id, reveal_blocks)
-            return "Daily Trivia", public_blocks
+            return messages.DAILY_TRIVIA, public_blocks
 
         self._safe_post(channel_id, team_id, "daily trivia", build)
 
@@ -168,7 +169,7 @@ class DailyTriviaScheduler:
     def _post_reveal_safely(self, channel_id: str, blocks: list[dict]) -> None:
         try:
             self._client.chat_postMessage(
-                channel=channel_id, text="Last question results", blocks=blocks
+                channel=channel_id, text=messages.LAST_QUESTION, blocks=blocks
             )
         except Exception:
             logging.exception("Scheduler: failed to post reveal to %s", channel_id)
@@ -183,7 +184,7 @@ class DailyTriviaScheduler:
             blocks = build_weekly_leaderboard_blocks(
                 board, category_tops, questions, streaks
             )
-            return "Weekly Leaderboard", blocks
+            return messages.WEEKLY_LEADERBOARD, blocks
 
         self._safe_post(channel_id, team_id, "weekly leaderboard", build)
 
@@ -193,7 +194,7 @@ class DailyTriviaScheduler:
             questions = self._service.get_question_extremes(start, end)
             month_label = datetime.fromisoformat(start).astimezone(ET).strftime("%B %Y")
             blocks = build_monthly_recap_blocks(questions, month_label)
-            return f"Monthly Trivia Recap — {month_label}", blocks
+            return messages.MONTHLY_RECAP.format(month=month_label), blocks
 
         self._safe_post(channel_id, team_id, "monthly extremes", build)
 
