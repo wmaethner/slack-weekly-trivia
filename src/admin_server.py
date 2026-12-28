@@ -1,4 +1,5 @@
 import os
+import socket
 import threading
 import logging
 from typing import Callable
@@ -144,9 +145,25 @@ def _answers_since(since: str) -> int:
 # ------------------------------------------------------------------
 
 
-def run():
+def _listen_socket() -> socket.socket:
+    """Listening socket for the server.
+
+    "::" accepts IPv4 too: Fly's health check connects over IPv4, while
+    `fly proxy` connects over IPv6. uvicorn on its own would bind IPv6 only.
+    """
+    if ":" in ADMIN_HOST:
+        return socket.create_server(
+            (ADMIN_HOST, ADMIN_PORT),
+            family=socket.AF_INET6,
+            dualstack_ipv6=ADMIN_HOST == "::",
+        )
+    return socket.create_server((ADMIN_HOST, ADMIN_PORT))
+
+
+def run() -> None:
     logger.info(f"Admin server starting on {ADMIN_HOST}:{ADMIN_PORT}")
-    uvicorn.run(app, host=ADMIN_HOST, port=ADMIN_PORT, log_level="info")
+    server = uvicorn.Server(uvicorn.Config(app, log_level="info"))
+    server.run(sockets=[_listen_socket()])
 
 
 def start_in_thread():
