@@ -190,6 +190,34 @@ def build_public_question_blocks(state: dict) -> list[dict]:
     ]
 
 
+def build_reveal_blocks(state: dict, pick_counts: dict[str, int]) -> list[dict]:
+    """Public results of a closed question: answer, % correct, pick spread."""
+    total = sum(pick_counts.values())
+    correct_label = state["correct_label"]
+
+    lines = []
+    for label, answer in zip(state["labels"], state["answers"]):
+        line = f"{label})  {answer}"
+        if label == correct_label:
+            line = f":white_check_mark:  *{line}*"
+        if total:
+            line += f"  — {pick_counts.get(label, 0)}"
+        lines.append(line)
+
+    if total:
+        correct = pick_counts.get(correct_label, 0)
+        summary = f"{correct} of {total} got it ({round(correct / total * 100)}% correct)"
+    else:
+        summary = "No one answered this one."
+
+    return [
+        _header(":mag:  Last Question"),
+        _section(f"*{_truncate(state['question_text'], SECTION_TEXT_LIMIT - 2)}*"),
+        _section(_truncate("\n".join(lines), SECTION_TEXT_LIMIT)),
+        _context(summary),
+    ]
+
+
 # ------------------------------------------------------------------
 # Slash commands (used by app.py)
 # ------------------------------------------------------------------
@@ -300,7 +328,7 @@ def build_leaderboard_command_blocks(
     ]
 
     if not board:
-        blocks.append(_section("No stats yet! Play `/trivia` to get on the board."))
+        blocks.append(_section("No stats yet! Answer daily questions to get on the board."))
     else:
         lines = []
         for i, entry in enumerate(board):

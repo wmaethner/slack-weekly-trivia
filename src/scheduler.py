@@ -127,10 +127,31 @@ class DailyTriviaScheduler:
 
     def _post_trivia(self, channel_id, team_id):
         def build():
+            # Read the old question before the new one replaces it
+            reveal_blocks = self._get_reveal_safely(channel_id)
             public_blocks, _ = self._service.create_posted_question(channel_id)
+            if reveal_blocks:
+                self._post_reveal_safely(channel_id, reveal_blocks)
             return "Daily Trivia", public_blocks
 
         self._safe_post(channel_id, team_id, "daily trivia", build)
+
+    # A failed reveal is logged and skipped so the new question still posts
+
+    def _get_reveal_safely(self, channel_id: str) -> list[dict] | None:
+        try:
+            return self._service.get_reveal_blocks(channel_id)
+        except Exception:
+            logging.exception("Scheduler: failed to build reveal for %s", channel_id)
+            return None
+
+    def _post_reveal_safely(self, channel_id: str, blocks: list[dict]) -> None:
+        try:
+            self._client.chat_postMessage(
+                channel=channel_id, text="Last question results", blocks=blocks
+            )
+        except Exception:
+            logging.exception("Scheduler: failed to post reveal to %s", channel_id)
 
     def _post_leaderboard(self, channel_id, team_id):
         def build():

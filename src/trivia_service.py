@@ -1,6 +1,11 @@
 import random
 
-from slack_blocks import build_question_blocks, build_result_blocks, build_public_question_blocks
+from slack_blocks import (
+    build_question_blocks,
+    build_result_blocks,
+    build_public_question_blocks,
+    build_reveal_blocks,
+)
 
 LABELS = ["A", "B", "C", "D", "E"]
 
@@ -94,6 +99,17 @@ class TriviaService:
         public_blocks = build_public_question_blocks(state)
         return public_blocks, q["id"]
 
+    def get_reveal_blocks(self, channel_id: str) -> list[dict] | None:
+        """Results of the channel's latest question, or None if there is none.
+
+        Call before create_posted_question, which makes a new latest question.
+        """
+        state = self.stats.get_latest_question_state(channel_id)
+        if state is None:
+            return None
+        counts = self.stats.get_pick_counts(state["question_id"])
+        return build_reveal_blocks(state, counts)
+
     def _load_posted_states(self):
         """Hydrate _posted with latest question per channel. Older ones expire."""
         latest_per_channel = {}
@@ -101,6 +117,10 @@ class TriviaService:
             ch = state["channel_id"]
             latest_per_channel[ch] = state  # later row overwrites = newest wins
         self._posted = {s["question_id"]: s for s in latest_per_channel.values()}
+
+    def is_open(self, question_id: str) -> bool:
+        """True while the question is still the channel's live one."""
+        return question_id in self._posted
 
     def get_answer_blocks(self, question_id):
         """Return ephemeral answer blocks for a posted question."""

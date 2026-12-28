@@ -54,7 +54,6 @@
 
 | Command | Description | Notes |
 |---------|-------------|-------|
-| `/post-trivia` | Post today's question | Manual trigger |
 | `/stats` | Show your trivia stats | Personal accuracy, breakdowns |
 | `/leaderboard` | Top 3 + filters | Interactive dropdowns |
 | `/set-trivia-channel` | Set channel for daily posts | One per workspace |
@@ -91,7 +90,7 @@ In any channel you want trivia to run in:
 /invite @Daily Trivia
 ```
 
-The bot must be a channel member to post daily questions. Without this, `/post-trivia` and the scheduler will fail with `not_in_channel`.
+The bot must be a channel member to post daily questions. Without this, the scheduler will fail with `not_in_channel`.
 
 ---
 
@@ -200,8 +199,8 @@ Shows: *"Daily trivia set to post in #general. (Add me to this channel with `/in
 Shows: *"Daily trivia post time set to 12:00 ET"*
 
 ```
-# Step 4: Test immediate post (doesn't wait for schedule)
-/post-trivia
+# Step 4: Test a post — set a time at least 5 minutes ahead (weekdays only)
+/set-trivia-time HH:MM
 ```
 Posts a public question with an **Answer** button. Click it → ephemeral choices appear. Pick one → see if you got it right (private to you).
 

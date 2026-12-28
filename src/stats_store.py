@@ -154,6 +154,33 @@ class StatsStore:
         )
         self._conn.commit()
 
+    def get_latest_question_state(self, channel_id: str) -> dict | None:
+        """Most recently posted question in a channel, or None."""
+        row = self._conn.execute(
+            "SELECT question_id, correct_label, answers, labels, question_text "
+            "FROM posted_questions WHERE channel_id = ? "
+            "ORDER BY posted_at DESC LIMIT 1",
+            (channel_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            "question_id": row[0],
+            "correct_label": row[1],
+            "answers": json.loads(row[2]),
+            "labels": json.loads(row[3]),
+            "question_text": row[4],
+        }
+
+    def get_pick_counts(self, question_id: str) -> dict[str, int]:
+        """How many users picked each label on a question."""
+        rows = self._conn.execute(
+            "SELECT selected, COUNT(*) FROM answers "
+            "WHERE question_id = ? GROUP BY selected",
+            (question_id,),
+        ).fetchall()
+        return dict(rows)
+
     def load_all_question_states(self) -> list[dict]:
         """Load all persisted question states back into memory."""
         rows = self._conn.execute(

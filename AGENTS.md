@@ -32,7 +32,6 @@ delegates all logic to `TriviaService`. Business logic lives in
 
 | Command | Scope | Description |
 |---------|-------|-------------|
-| `/post-trivia` | Where bot is member | Post daily question to this channel (public) |
 | `/set-trivia-channel` | Where bot is member | Set this channel for scheduled daily posts |
 | `/set-trivia-time HH:MM` | Anywhere | Set post time (ET, e.g. `12:00`). 24-hour. |
 | `/stats` | Anywhere | Personal stats — accuracy, by category, by difficulty |
@@ -108,7 +107,7 @@ fly deploy
 - **App Token**: `connections:write`
 - **Bot Token Scopes**: `app_mentions:read`, `chat:write`, `commands`
 - **Event Subscriptions**: `app_mention` (Socket Mode handles delivery)
-- **Slash Commands**: `/post-trivia`, `/stats`, `/leaderboard`,
+- **Slash Commands**: `/stats`, `/leaderboard`,
   `/set-trivia-channel`, `/set-trivia-time`
 - **Interactivity**: ON (required for buttons)
 - **Install to workspace**
