@@ -10,6 +10,7 @@ from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
 import messages
+from errors import log_errors
 from trivia_api import TriviaApi
 from trivia_service import TriviaService
 from stats_store import StatsStore
@@ -43,10 +44,8 @@ leaderboard_filters = {}  # user_id -> {"category": ..., "difficulty": ...}
 def handle_mentions(event, client, logger):
     channel = event["channel"]
     logger.info(f"Mention handler: channel={channel}")
-    try:
+    with log_errors("Failed to respond to mention in %s", channel):
         client.chat_postMessage(channel=channel, text=messages.READY)
-    except Exception as e:
-        logger.error(f"Failed to respond to mention: {e}")
 
 
 @app.event("message")
@@ -60,10 +59,8 @@ def handle_message(event, client, logger):
     logger.info(f"Message: channel={channel} user={user} text={text[:80]}")
 
     if channel.startswith("D"):
-        try:
+        with log_errors("Failed to respond to DM in %s", channel):
             client.chat_postMessage(channel=channel, text=messages.READY)
-        except Exception as e:
-            logger.error(f"Failed to respond to DM: {e}")
 
 
 # ------------------------------------------------------------------
@@ -79,11 +76,13 @@ def handle_stats_command(ack, command, client, respond, logger):
     user = command["user_id"]
     logger.info(f"/stats from user={user}")
 
-    try:
+    stats = None
+    with log_errors(
+        "Failed to fetch stats for %s", user,
+        on_error=lambda: respond(messages.STATS_FAILED),
+    ):
         stats = trivia_service.get_user_stats(user)
-    except Exception as e:
-        logger.error(f"Failed to fetch stats: {e}", exc_info=True)
-        respond(messages.STATS_FAILED)
+    if stats is None:
         return
 
     if stats["total"] == 0:
