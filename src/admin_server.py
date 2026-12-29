@@ -125,19 +125,11 @@ def _get_overview() -> dict:
         "total_users": store.get_total_user_count(),
         "overall_accuracy": store.get_global_accuracy(),
         "active_workspaces": store.get_workspace_count(),
-        "answers_today": _answers_since("today"),
-        "answers_this_week": _answers_since("-7 days"),
+        "answers_today": store.count_answers_since("+0 days"),
+        "answers_this_week": store.count_answers_since("-7 days"),
         "weekly_active_users": store.get_active_user_count(7),
         "monthly_active_users": store.get_active_user_count(30),
     }
-
-
-def _answers_since(since: str) -> int:
-    row = store._conn.execute(
-        "SELECT COUNT(*) FROM answers WHERE timestamp >= date('now', ?)",
-        (since,),
-    ).fetchone()
-    return row[0]
 
 
 # ------------------------------------------------------------------
