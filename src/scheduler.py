@@ -8,6 +8,7 @@ from slack_sdk.errors import SlackApiError
 
 import backup
 import messages
+from errors import log_errors
 from slack_blocks import build_weekly_leaderboard_blocks, build_monthly_recap_blocks
 
 ET = ZoneInfo("America/New_York")
@@ -87,10 +88,8 @@ class DailyTriviaScheduler:
         )
 
     def _backup_database(self) -> None:
-        try:
+        with log_errors("Scheduler: database backup failed"):
             backup.backup_to_s3()
-        except Exception:
-            logging.exception("Scheduler: database backup failed")
 
     def _register_jobs(self, configs, id_prefix, func, trigger_factory,
                         misfire_grace_time, log_label):
@@ -128,15 +127,18 @@ class DailyTriviaScheduler:
                 logging.info("Scheduler: removed job %s", job.id)
 
     def _daily_trigger(self, cfg):
-        try:
+        parsed = None
+        with log_errors(
+            "Scheduler: invalid post_time=%s for team %s",
+            cfg["post_time"], cfg["team_id"],
+            exceptions=(ValueError, AttributeError),
+            level=logging.WARNING,
+        ):
             h, m = cfg["post_time"].split(":")
-            hour, minute = int(h), int(m)
-        except (ValueError, AttributeError):
-            logging.warning(
-                "Scheduler: invalid post_time=%s for team %s",
-                cfg["post_time"], cfg["team_id"],
-            )
+            parsed = int(h), int(m)
+        if parsed is None:
             return None
+        hour, minute = parsed
         return CronTrigger(
             hour=hour, minute=minute, day_of_week="0-4",  # Mon-Fri
             timezone="America/New_York",
@@ -148,31 +150,22 @@ class DailyTriviaScheduler:
 
     def _post_trivia(self, channel_id, team_id):
         def build():
-            # Read the old question before the new one replaces it
-            reveal_blocks = self._get_reveal_safely(channel_id)
+            # A failed reveal is logged and skipped so the new question still posts.
+            # Read the old question before the new one replaces it.
+            reveal_blocks = None
+            with log_errors("Scheduler: failed to build reveal for %s", channel_id):
+                reveal_blocks = self._service.get_reveal_blocks(channel_id)
             public_blocks, _ = self._service.create_posted_question(channel_id)
             if reveal_blocks:
-                self._post_reveal_safely(channel_id, reveal_blocks)
+                with log_errors("Scheduler: failed to post reveal to %s", channel_id):
+                    self._client.chat_postMessage(
+                        channel=channel_id,
+                        text=messages.LAST_QUESTION,
+                        blocks=reveal_blocks,
+                    )
             return messages.DAILY_TRIVIA, public_blocks
 
         self._safe_post(channel_id, team_id, "daily trivia", build)
-
-    # A failed reveal is logged and skipped so the new question still posts
-
-    def _get_reveal_safely(self, channel_id: str) -> list[dict] | None:
-        try:
-            return self._service.get_reveal_blocks(channel_id)
-        except Exception:
-            logging.exception("Scheduler: failed to build reveal for %s", channel_id)
-            return None
-
-    def _post_reveal_safely(self, channel_id: str, blocks: list[dict]) -> None:
-        try:
-            self._client.chat_postMessage(
-                channel=channel_id, text=messages.LAST_QUESTION, blocks=blocks
-            )
-        except Exception:
-            logging.exception("Scheduler: failed to post reveal to %s", channel_id)
 
     def _post_leaderboard(self, channel_id, team_id):
         def build():
@@ -207,25 +200,22 @@ class DailyTriviaScheduler:
         return tops
 
     def _safe_post(self, channel_id, team_id, action, build_fn):
-        try:
-            text, blocks = build_fn()
-            self._client.chat_postMessage(channel=channel_id, text=text, blocks=blocks)
-            logging.info(
-                "Scheduler: posted %s to %s (team=%s)", action, channel_id, team_id
-            )
-        except SlackApiError as e:
-            if e.response.get("error") == "not_in_channel":
-                logging.warning(
-                    "Scheduler: bot not in channel %s — add with /invite", channel_id
+        with log_errors("Scheduler: failed to post %s to channel %s", action, channel_id):
+            # Not being in the channel is a setup problem, so only warn.
+            # Other Slack errors fall through to the handler above.
+            with log_errors(
+                "Scheduler: bot not in channel %s — add with /invite", channel_id,
+                exceptions=SlackApiError,
+                when=lambda e: e.response.get("error") == "not_in_channel",
+                level=logging.WARNING,
+            ):
+                text, blocks = build_fn()
+                self._client.chat_postMessage(
+                    channel=channel_id, text=text, blocks=blocks
                 )
-            else:
-                logging.exception(
-                    "Scheduler: failed to post %s to channel %s", action, channel_id
+                logging.info(
+                    "Scheduler: posted %s to %s (team=%s)", action, channel_id, team_id
                 )
-        except Exception:
-            logging.exception(
-                "Scheduler: failed to post %s to channel %s", action, channel_id
-            )
 
     # ------------------------------------------------------------------
     # Date windows

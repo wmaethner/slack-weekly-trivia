@@ -21,6 +21,7 @@ src/
 ├── trivia_api.py       # HTTP adapter for the-trivia-api.com
 ├── trivia_service.py   # Game logic — questions, answers, stats, blocks
 ├── messages.py         # All user-facing text
+├── errors.py           # log_errors: log a failure and carry on
 ├── slack_blocks/       # Block Kit builders: primitives, questions, commands, scheduled
 ├── stats_store/        # SQLite persistence — one StatsStore, split by area
 ├── scheduler.py        # APScheduler — daily trivia + weekly leaderboard
@@ -58,6 +59,9 @@ delegates all logic to `TriviaService`. Business logic lives in
 - **Ternaries** — when both branches of an `if`/`else` are one similar line
   (same assignment, return or call), write a ternary. Keep `if`/`elif` chains as
   they are; no nested ternaries.
+- **Log and continue** — use `with log_errors(...)` from `src/errors.py` rather
+  than `try` / `except Exception` with a log call. Catch specific exceptions
+  directly when they need their own handling.
 
 ## Key design decisions
 
