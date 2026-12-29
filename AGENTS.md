@@ -22,7 +22,7 @@ src/
 ├── trivia_service.py   # Game logic — questions, answers, stats, blocks
 ├── messages.py         # All user-facing text
 ├── slack_blocks/       # Block Kit builders: primitives, questions, commands, scheduled
-├── stats_store.py      # SQLite persistence — answers, leaderboard, configs
+├── stats_store/        # SQLite persistence — one StatsStore, split by area
 ├── scheduler.py        # APScheduler — daily trivia + weekly leaderboard
 └── backup.py           # Weekly S3 copy of the database + restore
 ```
