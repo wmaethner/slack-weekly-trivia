@@ -92,7 +92,7 @@ class AdminMixin(BaseStore):
         return row[0]
 
     def count_answers_since(self, since: str) -> int:
-        """Answers on or after a SQLite date modifier, e.g. "today" or "-7 days"."""
+        """Answers on or after a SQLite date modifier, e.g. "+0 days" (today) or "-7 days"."""
         row = self._conn.execute(
             "SELECT COUNT(*) FROM answers WHERE timestamp >= date('now', ?)",
             (since,),
